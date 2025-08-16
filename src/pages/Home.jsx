@@ -1,25 +1,95 @@
-import React from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useState, useEffect } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { Card } from '../components/Card'
 import { Button } from '../components/Button'
 import { TrackItem } from '../components/TrackItem'
-import { Play, Trophy, Music } from 'lucide-react'
+import { Tutorial } from '../components/Tutorial'
+import { Tooltip } from '../components/Tooltip'
+import { Play, Trophy, Music, Info, AlertTriangle, X } from 'lucide-react'
 import { useGameStore } from '../store/gameStore'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 
 export function Home() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { songs, user, getLeaderboard } = useGameStore()
+  const [showTutorial, setShowTutorial] = useState(false)
+  const [isFirstVisit, setIsFirstVisit] = useState(true)
+  const [errorMessage, setErrorMessage] = useState(null)
   
   const featuredSongs = songs.slice(0, 3)
   const topScores = getLeaderboard().slice(0, 3)
+  
+  // Check for error messages from navigation
+  useEffect(() => {
+    if (location.state?.error && location.state?.errorMessage) {
+      setErrorMessage(location.state.errorMessage)
+      
+      // Clear the error message after 5 seconds
+      const timer = setTimeout(() => {
+        setErrorMessage(null)
+        // Clear the navigation state
+        navigate('/', { replace: true, state: {} })
+      }, 5000)
+      
+      return () => clearTimeout(timer)
+    }
+  }, [location.state, navigate])
+
+  // Check if this is the first visit
+  useEffect(() => {
+    const hasVisitedBefore = localStorage.getItem('rhythmflow_visited')
+    if (!hasVisitedBefore) {
+      setShowTutorial(true)
+      localStorage.setItem('rhythmflow_visited', 'true')
+    } else {
+      setIsFirstVisit(false)
+    }
+  }, [])
 
   const handlePlaySong = (song) => {
     navigate(`/game/${song.songId}`)
   }
+  
+  const handleTutorialComplete = () => {
+    setShowTutorial(false)
+    setIsFirstVisit(false)
+  }
 
   return (
     <div className="container py-lg space-y-xl">
+      {/* Tutorial */}
+      <Tutorial isOpen={showTutorial} onComplete={handleTutorialComplete} />
+      
+      {/* Error Message */}
+      <AnimatePresence>
+        {errorMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="fixed top-4 left-0 right-0 z-50 mx-auto max-w-md"
+          >
+            <div className="bg-red-500/90 text-white p-lg rounded-lg shadow-lg backdrop-blur-sm mx-4">
+              <div className="flex items-start">
+                <AlertTriangle className="mr-3 mt-1 flex-shrink-0" size={20} />
+                <div>
+                  <p className="font-medium">Error</p>
+                  <p className="text-sm">{errorMessage}</p>
+                </div>
+                <button 
+                  className="ml-auto flex-shrink-0 text-white"
+                  onClick={() => setErrorMessage(null)}
+                  aria-label="Dismiss"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      
       {/* Welcome Section */}
       <motion.div
         initial={{ opacity: 0, y: 30 }}
@@ -31,14 +101,30 @@ export function Home() {
         </h1>
         <p className="text-body text-text-secondary mb-lg">
           Ready to test your rhythm? Choose a track and start tapping!
+          {isFirstVisit && (
+            <Tooltip content="Need help? Click the tutorial button anytime!">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="ml-2 text-primary"
+                onClick={() => setShowTutorial(true)}
+              >
+                <Info size={16} />
+              </Button>
+            </Tooltip>
+          )}
         </p>
         
         {user.highScore > 0 && (
           <div className="inline-flex items-center gap-2 bg-surface/50 rounded-lg px-lg py-md">
-            <Trophy className="text-accent" size={20} />
-            <span className="text-subheading text-text-primary">
-              Best Score: {user.highScore.toLocaleString()}
-            </span>
+            <Tooltip content="Your highest score across all songs">
+              <div className="flex items-center gap-2">
+                <Trophy className="text-accent" size={20} />
+                <span className="text-subheading text-text-primary">
+                  Best Score: {user.highScore.toLocaleString()}
+                </span>
+              </div>
+            </Tooltip>
           </div>
         )}
       </motion.div>

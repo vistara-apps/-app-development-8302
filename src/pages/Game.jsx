@@ -4,8 +4,9 @@ import { useGameStore } from '../store/gameStore'
 import { Button } from '../components/Button'
 import { ProgressBar } from '../components/ProgressBar'
 import { Modal } from '../components/Modal'
+import { LoadingSpinner } from '../components/LoadingSpinner'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Pause, Play, Home, RotateCcw } from 'lucide-react'
+import { Pause, Play, Home, RotateCcw, Music } from 'lucide-react'
 
 export function Game() {
   const { songId } = useParams()
@@ -43,14 +44,26 @@ export function Game() {
 
   // Load song data
   useEffect(() => {
-    const song = getSongById(songId)
-    if (!song) {
-      navigate('/')
-      return
+    try {
+      const song = getSongById(songId)
+      if (!song) {
+        throw new Error(`Song with ID ${songId} not found`)
+      }
+      startGame(song)
+      startTimeRef.current = Date.now()
+    } catch (error) {
+      console.error('Error loading song:', error)
+      // Show error message and navigate back after a delay
+      setTimeout(() => {
+        navigate('/', { 
+          state: { 
+            error: true, 
+            errorMessage: 'Failed to load song. Please try again or select a different song.' 
+          } 
+        })
+      }, 1500)
     }
-    startGame(song)
-    startTimeRef.current = Date.now()
-  }, [songId])
+  }, [songId, navigate, getSongById, startGame])
 
   // Game loop for spawning tiles
   const spawnTile = useCallback(() => {
@@ -59,7 +72,7 @@ export function Game() {
     const lanes = 4
     const lane = Math.floor(Math.random() * lanes)
     const laneWidth = 100 / lanes
-    const tileWidth = 64 // 16 * 4 (w-16 in pixels)
+    const tileWidth = 80 // Increased from 64 for better touch targets
     const laneCenter = (lane * laneWidth) + (laneWidth / 2)
     const tileLeft = laneCenter - (tileWidth / (2 * window.innerWidth / 100))
 
@@ -99,6 +112,23 @@ export function Game() {
         updateTile(tile.id, { isMissed: true })
         resetCombo()
         setMissedTiles(prev => prev + 1)
+        
+        // Add miss visual feedback
+        const tileElement = document.getElementById(`tile-${tile.id}`);
+        if (tileElement) {
+          tileElement.classList.add('animate-tile-miss');
+          
+          // Add "MISS" text
+          const missText = document.createElement('div');
+          missText.className = 'absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-red-500 font-bold text-lg z-10';
+          missText.textContent = 'MISS';
+          tileElement.appendChild(missText);
+          
+          // Haptic feedback for miss
+          if (navigator.vibrate) {
+            navigator.vibrate([20, 30, 20, 30, 20]);
+          }
+        }
         
         // Remove missed tile after animation
         setTimeout(() => removeTile(tile.id), 500)
@@ -204,21 +234,41 @@ export function Game() {
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
       points,
-      rating: accuracyRating
+      rating: accuracyRating,
+      color: accuracyRating === 'PERFECT' ? 'text-success' : 
+             accuracyRating === 'GOOD' ? 'text-primary' : 'text-warning'
     }
     setHitEffects(prev => [...prev, newEffect])
 
     // Remove effect after animation
     setTimeout(() => {
       setHitEffects(prev => prev.filter(effect => effect.id !== newEffect.id))
-    }, 1000)
+    }, 1200)
 
     // Remove tile after hit animation
     setTimeout(() => removeTile(tile.id), 200)
 
-    // Haptic feedback (mobile)
+    // Haptic feedback (mobile) - different patterns based on accuracy
     if (navigator.vibrate) {
-      navigator.vibrate(50)
+      if (accuracyRating === 'PERFECT') {
+        navigator.vibrate([40, 30, 40]); // Double pulse for perfect
+      } else if (accuracyRating === 'GOOD') {
+        navigator.vibrate(60); // Medium pulse for good
+      } else {
+        navigator.vibrate(30); // Short pulse for OK
+      }
+    }
+    
+    // Add visual flash effect to the game area
+    const gameArea = gameAreaRef.current;
+    if (gameArea) {
+      const flash = document.createElement('div');
+      flash.className = `absolute inset-0 pointer-events-none z-10 ${
+        accuracyRating === 'PERFECT' ? 'bg-success/20' : 
+        accuracyRating === 'GOOD' ? 'bg-primary/20' : 'bg-warning/20'
+      }`;
+      gameArea.appendChild(flash);
+      setTimeout(() => flash.remove(), 150);
     }
   }, [combo, updateScore, updateTile, removeTile, resetCombo, isPaused])
 
@@ -248,10 +298,17 @@ export function Game() {
 
   if (!currentSong || !isGameActive) {
     return (
-      <div className="game-area flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-body text-text-secondary">Loading song...</p>
-        </div>
+      <div className="game-area flex flex-col items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="text-center p-lg bg-surface/50 backdrop-blur-sm rounded-lg shadow-lg"
+        >
+          <Music size={48} className="text-primary mx-auto mb-md animate-pulse" />
+          <LoadingSpinner size="md" className="mb-md" />
+          <p className="text-subheading text-text-primary mb-sm">Loading song...</p>
+          <p className="text-body text-text-secondary">Preparing your rhythm experience</p>
+        </motion.div>
       </div>
     )
   }
@@ -314,15 +371,20 @@ export function Game() {
             className={`tile ${tile.isHit ? 'animate-tile-hit' : ''}`}
             style={{
               left: tile.x,
-              top: tile.y
+              top: tile.y,
+              willChange: 'transform, opacity' // Optimize for animation performance
             }}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ 
               opacity: tile.isHit ? 0 : 1, 
-              scale: tile.isHit ? 1.2 : 1,
-              y: tile.y
+              scale: tile.isHit ? 1.2 : 1
             }}
             exit={{ opacity: 0, scale: 0 }}
+            transition={{ 
+              duration: 0.2,
+              // Use hardware acceleration
+              type: 'tween'
+            }}
             onClick={() => handleTileTap(tile)}
             whileTap={{ scale: 0.9 }}
           />
@@ -338,18 +400,23 @@ export function Game() {
             style={{
               left: effect.x,
               top: effect.y,
-              transform: 'translate(-50%, -50%)'
+              transform: 'translate(-50%, -50%)',
+              willChange: 'transform, opacity' // Optimize for animation performance
             }}
             initial={{ opacity: 0, scale: 0.5, y: 0 }}
-            animate={{ opacity: 1, scale: 1, y: -50 }}
+            animate={{ opacity: 1, scale: 1.2, y: -50 }}
             exit={{ opacity: 0, scale: 0.5, y: -100 }}
-            transition={{ duration: 0.8 }}
+            transition={{ 
+              duration: 0.8, 
+              type: "tween", // Use tween instead of spring for better performance
+              ease: "easeOut" 
+            }}
           >
             <div className="text-center">
-              <p className="text-lg font-bold text-accent animate-score-pop">
+              <p className="text-xl font-bold text-accent animate-score-pop">
                 +{effect.points}
               </p>
-              <p className="text-sm text-white font-semibold">
+              <p className={`text-base font-bold ${effect.color} drop-shadow-glow`}>
                 {effect.rating}
               </p>
             </div>
