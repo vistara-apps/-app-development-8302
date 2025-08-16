@@ -1,0 +1,110 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  
+  html {
+    font-family: 'Inter', sans-serif;
+  }
+  
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: hsl(220, 10%, 15%);
+    color: hsl(220, 10%, 95%);
+    overflow-x: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  
+  #root {
+    min-height: 100vh;
+    width: 100vw;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply px-lg py-md rounded-md font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary;
+  }
+  
+  .btn-primary {
+    @apply btn bg-primary text-white hover:bg-blue-600 active:scale-95;
+  }
+  
+  .btn-secondary {
+    @apply btn bg-surface text-text-primary hover:bg-gray-700 active:scale-95;
+  }
+  
+  .btn-outline {
+    @apply btn border-2 border-primary text-primary hover:bg-primary hover:text-white active:scale-95;
+  }
+  
+  .btn-ghost {
+    @apply btn text-text-primary hover:bg-surface/50 active:scale-95;
+  }
+  
+  .card {
+    @apply bg-surface rounded-lg p-lg shadow-card;
+  }
+  
+  .card-elevated {
+    @apply card shadow-lg;
+  }
+  
+  .container {
+    @apply max-w-screen-sm px-4 mx-auto;
+  }
+  
+  .game-area {
+    @apply relative w-full h-screen overflow-hidden bg-gradient-to-b from-bg to-surface;
+  }
+  
+  .tile {
+    @apply absolute w-16 h-16 rounded-md shadow-lg cursor-pointer transition-all duration-100;
+    background: linear-gradient(135deg, hsl(200, 80%, 50%), hsl(200, 80%, 60%));
+  }
+  
+  .tile:active {
+    @apply scale-95;
+  }
+  
+  .progress-bar {
+    @apply w-full h-2 bg-surface rounded-full overflow-hidden;
+  }
+  
+  .progress-fill {
+    @apply h-full bg-primary transition-all duration-100 ease-linear;
+  }
+}
+
+@layer utilities {
+  .text-display-large {
+    @apply text-6xl font-bold;
+  }
+  
+  .text-display-medium {
+    @apply text-4xl font-semibold;
+  }
+  
+  .text-heading {
+    @apply text-2xl font-bold;
+  }
+  
+  .text-subheading {
+    @apply text-xl font-semibold;
+  }
+  
+  .text-body {
+    @apply text-base font-normal;
+  }
+  
+  .text-caption {
+    @apply text-sm font-normal;
+  }
+}
